@@ -77,7 +77,6 @@ export function deriveSite(LIVE_SITE: Partial<SiteSettings>, ATTORNEYS: Attorney
       label: "The firm",
       links: [
         { label: "About", href: "/about/", description: "Our story and how we practise" },
-        { label: "Our team", href: "https://group.rtlawservices.com/team/", description: "Leadership and advisors, on the group site" },
         { label: "The group", href: "https://group.rtlawservices.com/", description: "We are one of the group's four businesses" },
         ...(SHOW_ATTORNEYS_PAGE ? [{ label: "Attorneys", href: "/attorneys/", description: "Admissions, languages and focus" }] : []),
         { label: "How we work", href: "/how-we-work/", description: "Five stages, from first call to decision" },
@@ -108,9 +107,6 @@ export const CTA = {
  * this to true and remove the /attorneys rules from public/_redirects.
  */
 export const SHOW_ATTORNEYS_PAGE = false;
-
-/** The team page lives on the group site; /team/ on this site redirects there. */
-export const TEAM_URL = "https://group.rtlawservices.com/team/";
 
 export const RESULTS_CAVEAT =
   "No guarantee of results. Prior results do not guarantee a similar outcome, and each case depends on its own facts.";

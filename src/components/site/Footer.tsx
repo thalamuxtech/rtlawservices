@@ -19,7 +19,6 @@ export function Footer() {
       title: "Firm",
       links: [
         { label: "About", href: "/about/" },
-        { label: "Our team", href: "https://group.rtlawservices.com/team/" },
         { label: "The group", href: "https://group.rtlawservices.com/" },
         ...(SHOW_ATTORNEYS_PAGE ? [{ label: "Attorneys", href: "/attorneys/" }] : []),
         ...(CASES.length ? [{ label: "Success stories", href: "/case-results/" }] : []),
