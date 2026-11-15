@@ -200,6 +200,71 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .chips li { padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.88rem; font-weight: 700; }
 
+/* ---------- team ---------- */
+.seal-core .mark { position: relative; width: 56%; height: auto; }
+.no-photo { position: relative; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse at 50% 42%, #222a36, var(--ink) 58%, var(--ink-3)); }
+.no-photo .rosette { position: absolute; width: 130%; height: 130%; opacity: 0.22; }
+.no-photo .seal-core { width: min(48%, 11rem); box-shadow: 0 0 0 1px rgba(199, 167, 103, 0.8), 0 0 0 7px var(--ink), 0 0 0 8px rgba(199, 167, 103, 0.45); }
+.member-photo, .advisor-photo, .person-photo { display: block; position: relative; overflow: hidden; background: var(--ink); }
+.member-photo img, .advisor-photo img, .person-photo img { width: 100%; height: 100%; object-fit: cover; }
+
+/* home: the people strip */
+.people { display: grid; gap: 0.8rem; margin-top: 3rem; }
+@media (min-width: 640px) { .people { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1100px) { .people { grid-template-columns: repeat(4, 1fr); } }
+.people a { display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; height: 100%; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: 1.2rem; background: #fff; text-decoration: none; transition: border-color 0.3s, transform 0.4s var(--ease), box-shadow 0.4s; }
+.people a:hover { border-color: rgba(125, 102, 56, 0.6); transform: translateY(-3px); box-shadow: 0 24px 40px -30px rgba(20, 24, 31, 0.5); }
+.person-photo { width: 3.8rem; height: 3.8rem; border-radius: 50%; box-shadow: 0 0 0 1px rgba(199, 167, 103, 0.7), 0 0 0 4px #fff, 0 0 0 5px rgba(199, 167, 103, 0.35); }
+.person-photo.no-photo .seal-core { width: 70%; box-shadow: none; }
+.person-photo.no-photo .seal-core::before { display: none; }
+.people strong { display: block; font: 600 1.15rem/1.2 var(--serif); }
+.people em { display: block; margin-top: 0.2rem; font-style: normal; font-size: 0.85rem; color: var(--stone); }
+.people a > svg { width: 1rem; color: var(--brass-ink); }
+.text-link { display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 2rem; font-weight: 700; font-size: 0.95rem; color: var(--brass-ink); text-decoration: none; }
+.text-link svg { width: 1rem; transition: transform 0.3s var(--ease); }
+.text-link:hover { color: var(--ink); }
+.text-link:hover svg { transform: translate(3px, -3px); }
+
+/* team page: leaders */
+.members { display: grid; gap: 1.5rem; margin-top: 3.5rem; align-items: start; }
+@media (min-width: 760px) { .members { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1100px) { .members { grid-template-columns: repeat(3, 1fr); } }
+.member { scroll-margin-top: 6rem; overflow: hidden; border: 1px solid var(--line); border-radius: 1.6rem; background: #fff; box-shadow: 0 40px 80px -60px rgba(20, 24, 31, 0.55); transition: box-shadow 0.5s; }
+.member:hover { box-shadow: 0 40px 90px -50px rgba(20, 24, 31, 0.6); }
+.member-photo { aspect-ratio: 4 / 3; }
+.member-photo img { transform-origin: bottom; transition: transform 0.7s var(--ease); }
+.member:hover .member-photo img { transform: scale(1.03); }
+.member-body { padding: clamp(1.5rem, 2.6vw, 2rem); }
+.member-role { font-weight: 700; font-size: 0.88rem; color: var(--brass-ink); }
+.member-name { margin-top: 0.3rem; font: 500 clamp(1.7rem, 2.4vw, 2rem)/1.1 var(--serif); }
+.member .chips li { font-size: 0.75rem; padding: 0.3rem 0.7rem; color: var(--stone); }
+.member .rule i:first-child { display: none; }
+.member-bio { margin-top: 1.3rem; color: var(--stone); font-size: 0.98rem; line-height: 1.7; }
+.member-bio p + p, .member-bio details p { margin-top: 1rem; }
+.member-bio summary { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; margin-top: 0.6rem; font-weight: 700; font-size: 0.92rem; color: var(--ink); cursor: pointer; list-style: none; }
+.member-bio summary::-webkit-details-marker { display: none; }
+.member-bio summary::after { content: ""; width: 0.45rem; height: 0.45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; rotate: 45deg; translate: 0 -2px; transition: rotate 0.3s var(--ease); }
+.member-bio details[open] summary::after { rotate: 225deg; translate: 0 2px; }
+.member-bio summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.member .text-link { margin-top: 1rem; }
+
+/* team page: advisors on the dark band */
+.advisors { background: var(--ink); color: var(--paper); }
+.advisors .eyebrow { color: var(--gold-hi); }
+.advisors-rosette { position: absolute; right: -12rem; top: -12rem; width: 36rem; opacity: 0.12; pointer-events: none; }
+.advisor-list { display: grid; gap: 2rem; margin-top: 3.5rem; }
+.advisor { position: relative; scroll-margin-top: 6rem; display: grid; overflow: hidden; border: 1px solid var(--line-dark); border-radius: 1.6rem; background: var(--ink-2); }
+@media (min-width: 960px) { .advisor { grid-template-columns: 0.7fr 1.3fr; } }
+.advisor-photo { aspect-ratio: 4 / 3; }
+@media (min-width: 960px) { .advisor-photo { aspect-ratio: auto; min-height: 100%; } }
+.advisor-body { padding: clamp(1.8rem, 4vw, 3rem); }
+.advisor .member-role { color: var(--gold-hi); }
+.advisor .member-name { font-size: clamp(2rem, 3.4vw, 2.8rem); }
+.advisor .rule i:first-child { display: none; }
+.advisor-bio { margin-top: 1.5rem; color: var(--stone-dark); font-size: 0.98rem; line-height: 1.7; }
+.advisor-bio p { margin-bottom: 1.1rem; break-inside: avoid; }
+@media (min-width: 1100px) { .advisor-bio { columns: 2; column-gap: 2.5rem; } }
+
 /* contact band */
 .cta { position: relative; overflow: hidden; padding: clamp(5rem, 10vw, 8rem) 0; background: radial-gradient(ellipse at 50% 120%, #2a2418, var(--ink) 60%); color: var(--paper); text-align: center; }
 .cta > .rosette { position: absolute; width: 50rem; left: 50%; top: 50%; translate: -50% -50%; opacity: 0.14; }
@@ -212,7 +277,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .site-footer { position: relative; background: var(--ink-3); color: var(--stone-dark); }
 .weave-band { height: 6rem; opacity: 0.5; mask-image: linear-gradient(to bottom, #000, transparent); }
 .foot { display: grid; gap: 2.4rem; padding: 2rem 0 3rem; border-bottom: 1px solid var(--line-dark); }
-@media (min-width: 800px) { .foot { grid-template-columns: 1.4fr 1fr 1fr; } }
+@media (min-width: 640px) { .foot { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1000px) { .foot { grid-template-columns: 1.4fr 1.2fr 0.8fr 1fr; } }
 .foot .eyebrow { color: var(--gold-hi); margin-bottom: 1rem; }
 .foot ul { display: grid; gap: 0.55rem; }
 .foot a { text-decoration: none; }

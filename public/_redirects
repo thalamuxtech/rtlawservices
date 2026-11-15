@@ -1,7 +1,11 @@
 # The attorneys list is hidden for now (SHOW_ATTORNEYS_PAGE in src/content/site.ts).
 # Remove these two rules when it comes back.
-/attorneys /team/ 302
-/attorneys/ /team/ 302
+/attorneys /about/ 302
+/attorneys/ /about/ 302
+
+# The team page lives on the group site.
+/team https://group.rtlawservices.com/team/ 301
+/team/ https://group.rtlawservices.com/team/ 301
 
 # Addresses from the firm's previous website.
 /practice-area /expertise/ 301

@@ -3,7 +3,7 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUSINESSES, DISCLAIMER, SITE } from "./content.mjs";
+import { BUSINESSES, DISCLAIMER, SITE, TEAM } from "./content.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
@@ -155,6 +155,7 @@ function header(current = "") {
     <a class="brand" href="/" aria-label="RT Law Services, home of the group">${LOGO_DARK}</a>
     <nav class="nav" aria-label="Main">
       ${link("/#businesses", "Businesses")}
+      ${link("/team/", "Our team")}
       ${link("/#contact", "Contact")}
     </nav>
     <a class="btn btn-gold btn-sm magnetic" href="${SITE.firmUrl}/">RT Law Services ${ARROW}</a>
@@ -174,6 +175,14 @@ function footer() {
     <div>
       <p class="eyebrow">The businesses</p>
       <ul>${BUSINESSES.map((b) => `<li><a href="${href(b)}"${ext(b)}>${esc(b.name)}</a></li>`).join("")}</ul>
+    </div>
+    <div>
+      <p class="eyebrow">The group</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/team/">Our team</a></li>
+        <li><a href="${SITE.firmUrl}/">rtlawservices.com</a></li>
+      </ul>
     </div>
     <div>
       <p class="eyebrow">Contact</p>
@@ -304,6 +313,17 @@ ${header()}
     </div>
   </section>
 
+  <section class="section tint">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Our team</p>
+        <h2 class="display">The people who lead the group</h2>
+      </div>
+      <ul class="people">${TEAM.map((m, i) => `<li class="reveal" style="--d:${i * 80}ms"><a href="/team/#${m.slug}">${portrait(m, "person-photo")}<span><strong>${esc(m.name)}</strong><em>${esc(m.role)}</em></span>${ARROW}</a></li>`).join("")}</ul>
+      <a class="text-link reveal" href="/team/">Meet the leadership and advisors ${ARROW}</a>
+    </div>
+  </section>
+
   ${contactBand()}
 </main>
 ${footer()}`;
@@ -390,6 +410,132 @@ ${header()}
 ${footer()}`;
 }
 
+/* ---------- the team ---------- */
+
+// A member's photo, or the firm's engraved mark when there is none.
+function portrait(m, cls) {
+  if (m.photo) return `<span class="${cls}"><img src="${m.photo}" alt="Portrait of ${esc(m.name)}" loading="lazy" style="object-position:${m.photoPosition || "50% 0%"}"></span>`;
+  return `<span class="${cls} no-photo" aria-hidden="true">${rosette()}<span class="seal-core">${MARK}</span></span>`;
+}
+
+const paras = (ps) => ps.map((p) => `<p>${esc(p)}</p>`).join("");
+
+function memberCard(m, i) {
+  const [first, ...rest] = m.bio;
+  return `<article class="member reveal" id="${m.slug}" style="--d:${i * 90}ms">
+  ${portrait(m, "member-photo")}
+  <div class="member-body">
+    <p class="member-role">${esc(m.role)}</p>
+    <h3 class="member-name">${esc(m.name)}</h3>
+    ${m.credentials ? `<ul class="chips">${m.credentials.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+    <span class="rule" aria-hidden="true"><i></i><b></b><i></i></span>
+    <div class="member-bio">${paras([first])}${rest.length ? `<details><summary>Read full biography</summary>${paras(rest)}</details>` : ""}</div>
+    ${m.profile ? `<a class="text-link" href="${m.profile}">Full profile ${ARROW}</a>` : ""}
+  </div>
+</article>`;
+}
+
+function advisorCard(m) {
+  return `<article class="advisor reveal" id="${m.slug}">
+  ${portrait(m, "advisor-photo")}
+  <div class="advisor-body">
+    <p class="member-role">${esc(m.role)}</p>
+    <h3 class="member-name">${esc(m.name)}</h3>
+    <span class="rule" aria-hidden="true"><i></i><b></b><i></i></span>
+    <div class="advisor-bio">${paras(m.bio)}</div>
+  </div>
+</article>`;
+}
+
+function teamPage() {
+  const url = `${SITE.url}/team/`;
+  const leaders = TEAM.filter((m) => m.group === "Leadership");
+  const advisors = TEAM.filter((m) => m.group === "Advisors");
+  const ld = {
+    "@context": "https://schema.org",
+    "@graph": [
+      firmLd,
+      {
+        "@type": "AboutPage",
+        "@id": `${url}#page`,
+        url,
+        name: `Leadership and advisors of ${SITE.name}`,
+        about: { "@id": firmLd["@id"] },
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: TEAM.map((m, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            item: {
+              "@type": "Person",
+              "@id": `${url}#${m.slug}`,
+              name: m.name,
+              jobTitle: m.role,
+              description: m.bio[0],
+              ...(m.photo ? { image: `${SITE.url}${m.photo}` } : {}),
+              url: m.profile || `${url}#${m.slug}`,
+              ...(m.group === "Advisors" ? { affiliation: { "@id": firmLd["@id"] } } : { worksFor: { "@id": firmLd["@id"] } }),
+            },
+          })),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Group", item: `${SITE.url}/` },
+          { "@type": "ListItem", position: 2, name: "Our team" },
+        ],
+      },
+    ],
+  };
+  const title = "Leadership and advisors";
+  return `${head({ title: `${title} | ${SITE.name}`, description: "The people who lead RT Law Services and the advisors who guide it, with backgrounds in law, government, public administration and international scholarship.", path: "/team/", ld })}
+${header("/team/")}
+<main id="main">
+  <section class="hero hero-page" data-hero>
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-weave">${weave()}</div>
+    <div class="wrap page-hero">
+      <div>
+        <nav class="crumbs rise" aria-label="Breadcrumb"><a href="/">Group</a><span aria-hidden="true">/</span><span>Our team</span></nav>
+        <p class="eyebrow rise" style="--d:80ms">Our team</p>
+        <h1 class="display hero-title">${title.split(" ").map((w, i) => `<span class="word" style="--d:${150 + i * 70}ms">${esc(w)}</span>`).join(" ")}</h1>
+        <span class="rule rise" style="--d:600ms" aria-hidden="true"><i></i><b></b><i></i></span>
+        <p class="tagline rise" style="--d:700ms">The people who lead the group and the advisors who guide it, with backgrounds in law, government, public administration and international scholarship.</p>
+      </div>
+      <div class="seal rise" style="--d:300ms" data-parallax="0.03">
+        ${rosette()}
+        <span class="seal-core">${MARK}</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Leadership</p>
+        <h2 class="display">The people who lead the group</h2>
+      </div>
+      <div class="members">${leaders.map(memberCard).join("")}</div>
+    </div>
+  </section>
+${advisors.length ? `
+  <section class="section advisors">
+    <div class="advisors-rosette" aria-hidden="true">${rosette()}</div>
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Advisors</p>
+        <h2 class="display">Guidance from distinguished advisors</h2>
+      </div>
+      <div class="advisor-list">${advisors.map(advisorCard).join("")}</div>
+    </div>
+  </section>
+` : ""}
+  ${contactBand()}
+</main>
+${footer()}`;
+}
+
 /* ---------- write ---------- */
 
 writeFileSync(join(DIST, "index.html"), home());
@@ -397,7 +543,9 @@ for (const b of BUSINESSES.filter((x) => !x.external)) {
   mkdirSync(join(DIST, b.slug), { recursive: true });
   writeFileSync(join(DIST, b.slug, "index.html"), businessPage(b));
 }
-const pages = ["/", ...BUSINESSES.filter((b) => !b.external).map((b) => `/${b.slug}/`)];
+mkdirSync(join(DIST, "team"), { recursive: true });
+writeFileSync(join(DIST, "team", "index.html"), teamPage());
+const pages = ["/", "/team/", ...BUSINESSES.filter((b) => !b.external).map((b) => `/${b.slug}/`)];
 const today = new Date().toISOString().slice(0, 10);
 writeFileSync(
   join(DIST, "sitemap.xml"),

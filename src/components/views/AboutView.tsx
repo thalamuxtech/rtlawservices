@@ -8,7 +8,7 @@ import { AttorneyPortrait } from "@/components/site/cards";
 import { useContent } from "@/content/LiveContent";
 import { pageLd } from "@/content/schema";
 import { TEAM } from "@/content/team";
-import { SHOW_ATTORNEYS_PAGE } from "@/content/site";
+import { SHOW_ATTORNEYS_PAGE, TEAM_URL } from "@/content/site";
 import Link from "next/link";
 
 export function AboutView() {
@@ -103,7 +103,7 @@ export function AboutView() {
               <h2 className="font-serif-display mt-3 text-3xl text-ink sm:text-4xl">Meet the people behind the work</h2>
             </div>
             <div className="flex flex-wrap gap-3">
-              <ButtonLink href="/team/">Leadership and advisors</ButtonLink>
+              <ButtonLink href={TEAM_URL}>Leadership and advisors</ButtonLink>
               {SHOW_ATTORNEYS_PAGE && <ButtonLink href="/attorneys/" variant="outline">Our attorneys</ButtonLink>}
             </div>
           </div>
@@ -111,7 +111,7 @@ export function AboutView() {
             {TEAM.map((m) => (
               <li key={m.slug}>
                 <Link
-                  href={`/team/#${m.slug}`}
+                  href={`${TEAM_URL}#${m.slug}`}
                   className="group flex h-full items-center gap-4 rounded-2xl border border-line bg-white p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-[0_24px_50px_-30px_rgba(20,24,31,0.45)]"
                 >
                   <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-ink shadow-[0_0_0_1px_rgba(199,167,103,0.6),0_0_0_4px_#fff,0_0_0_5px_rgba(199,167,103,0.35)]">
