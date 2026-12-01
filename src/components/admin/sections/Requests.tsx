@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Download, Mail, PenLine, Phone, Trash2 } from "lucide-react";
-import { deleteDoc, patchDoc, type Timestamp } from "@/lib/api";
+import { CreditCard, Download, Mail, PenLine, Phone, Trash2 } from "lucide-react";
+import { adminPost, deleteDoc, patchDoc, type Timestamp } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { EmailComposer, type ComposeTarget } from "../EmailComposer";
 import { AreaIn, Btn, Chip, Empty, fmtTs, Loading, Panel, type Row, Search, SectionHeader, useCollection, useDialog, useToast } from "../kit";
@@ -14,9 +14,36 @@ type Config = {
   title: string;
   lede: string;
   stages: string[];
+  /** Extra filters that are not statuses staff set by hand. "test" means test-mode bookings. */
+  filters?: string[];
   subtitle: (r: Row) => string;
   details: (r: Row) => [string, string][];
 };
+
+/** Online payment for bookings made on the payment page (worker/payments.ts); empty for /book/ requests. */
+type Payment = { status?: string; amount?: number; amountRefunded?: number; intent?: string; live?: boolean; paidAt?: Timestamp };
+const money = (c?: number) => `$${((c ?? 0) / 100).toFixed(2)}`;
+export function paymentText(p?: Payment): string {
+  if (!p) return "";
+  switch (p.status) {
+    case "paid":
+      return `Paid ${money(p.amount)}${p.paidAt ? ` on ${fmtTs(p.paidAt)} ET` : ""}`;
+    case "refunded":
+      return `Refunded ${money(p.amountRefunded ?? p.amount)}`;
+    case "partially-refunded":
+      return `Paid ${money(p.amount)}, ${money(p.amountRefunded)} refunded`;
+    case "pending":
+      return `Awaiting payment of ${money(p.amount)}`;
+    case "expired":
+      return `Not paid (${money(p.amount)} was due)`;
+    case "free":
+      return "No fee for this matter";
+    default:
+      return p.status ?? "";
+  }
+}
+const stripeLink = (p: Payment) => `https://dashboard.stripe.com/${p.live ? "" : "test/"}payments/${encodeURIComponent(p.intent ?? "")}`;
+const matches = (r: Row, f: string) => (f === "all" ? true : f === "test" ? !!r.test : r.status === f);
 
 const label = (k: string) => k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
 const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : v == null ? "" : String(v));
@@ -42,8 +69,11 @@ export const BOOKINGS: Config = {
   title: "Consultations",
   lede: "Consultation requests from the booking page. Confirm each by email after the conflict check.",
   stages: ["new", "confirmed", "held", "retained", "referred", "not-a-fit", "no-show", "cancelled"],
+  // Set by the payment page, never by hand.
+  filters: ["awaiting-payment", "payment-expired", "paid-conflict", "test"],
   subtitle: (r) => `${r.matterLabel}, ${fmtTs(r.start as Timestamp)} ET`,
   details: (r) => [
+    ...(r.payment ? ([["Payment", `${paymentText(r.payment)}${r.test ? " (Stripe test mode, no real money)" : ""}`]] as [string, string][]) : []),
     ["Matter", r.matterLabel],
     ["When (Eastern)", `${fmtTs(r.start as Timestamp)}, ${r.durationMin} minutes`],
     ["Client's time", `${fmtTs(r.start as Timestamp, r.visitorTz)} (${r.visitorTz})`],
@@ -84,14 +114,41 @@ export function Requests({ cfg, rows, role }: { cfg: Config; rows: Row[] | null;
 
   const counts = useMemo(() => {
     const m: Record<string, number> = { all: rows?.length ?? 0 };
-    rows?.forEach((r) => (m[r.status] = (m[r.status] ?? 0) + 1));
+    rows?.forEach((r) => {
+      m[r.status] = (m[r.status] ?? 0) + 1;
+      if (r.test) m.test = (m.test ?? 0) + 1;
+    });
     return m;
   }, [rows]);
 
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return (rows ?? []).filter((r) => (filter === "all" || r.status === filter) && (!t || `${r.name} ${r.email} ${r.phone ?? ""}`.toLowerCase().includes(t)));
+    return (rows ?? []).filter((r) => matches(r, filter) && (!t || `${r.name} ${r.email} ${r.phone ?? ""}`.toLowerCase().includes(t)));
   }, [rows, filter, q]);
+
+  // Owners: removes every booking made while payments were in Stripe test mode.
+  const purgeTests = async () => {
+    if (
+      !(await dialog.confirm({
+        title: "Delete all test bookings?",
+        message: `${counts.test ?? 0} booking${counts.test === 1 ? "" : "s"} marked TEST, their held times and any emails sent about them are deleted permanently. Real bookings are not affected.`,
+        confirmLabel: "Delete test bookings",
+        danger: true,
+      }))
+    )
+      return;
+    setBusy(true);
+    try {
+      const { deleted } = await adminPost<{ deleted: number }>("test-bookings/purge");
+      setOpenId(null);
+      if (filter === "test") setFilter("all");
+      toast("ok", `${deleted} test booking${deleted === 1 ? "" : "s"} deleted`);
+    } catch {
+      toast("error", "Could not delete. Only owners can delete requests.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const update = async (patch: Record<string, unknown>, done: string) => {
     if (!current) return;
@@ -130,10 +187,24 @@ export function Requests({ cfg, rows, role }: { cfg: Config; rows: Row[] | null;
 
   return (
     <div className="grid gap-6">
-      <SectionHeader title={cfg.title} lede={cfg.lede} action={<Search value={q} onChange={setQ} placeholder="Search name, email or phone" />} />
+      <SectionHeader
+        title={cfg.title}
+        lede={cfg.lede}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {role === "owner" && (counts.test ?? 0) > 0 && (
+              <Btn variant="danger" busy={busy} onClick={purgeTests}>
+                <Trash2 aria-hidden className="size-4" /> Delete all test bookings
+              </Btn>
+            )}
+            <Search value={q} onChange={setQ} placeholder="Search name, email or phone" />
+          </div>
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
-        {["all", ...cfg.stages].map((s) => (
+        {/* Payment filters appear only once there is something to show. */}
+        {["all", ...cfg.stages, ...(cfg.filters ?? []).filter((f) => counts[f])].map((s) => (
           <button
             key={s}
             type="button"
@@ -171,6 +242,9 @@ export function Requests({ cfg, rows, role }: { cfg: Config; rows: Row[] | null;
                 </span>
                 <span className="flex items-center gap-3">
                   {r.file && <span className="rounded-full bg-mist px-2.5 py-1 text-xs font-bold text-stone">CV</span>}
+                  {r.test && <span className="rounded-full border-2 border-dashed border-brass px-2.5 py-0.5 text-xs font-bold text-brass-ink">TEST</span>}
+                  {r.payment?.status === "paid" && <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-bold text-success">Paid</span>}
+                  {r.payment?.status === "refunded" && <span className="rounded-full bg-mist px-2.5 py-1 text-xs font-bold text-stone">Refunded</span>}
                   {/* A new free evaluation shows when it arrived (Eastern Time) instead of "New". */}
                   <Chip status={r.status} label={cfg.col === "evaluations" && r.status === "new" && r.createdAt ? `${fmtTs(r.createdAt as Timestamp)} ET` : undefined} />
                 </span>
@@ -212,6 +286,16 @@ export function Requests({ cfg, rows, role }: { cfg: Config; rows: Row[] | null;
               {current.phone && (
                 <a href={`tel:${current.phone}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold text-ink">
                   <Phone aria-hidden className="size-4" /> {current.phone}
+                </a>
+              )}
+              {current.payment?.intent && (
+                <a
+                  href={stripeLink(current.payment)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold text-ink hover:border-ink/40"
+                >
+                  <CreditCard aria-hidden className="size-4" /> Payment in Stripe
                 </a>
               )}
               {current.file && (

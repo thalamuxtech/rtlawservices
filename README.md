@@ -66,6 +66,15 @@ Set with `npx wrangler secret put <NAME>`:
 |---|---|
 | `BREVO_API_KEY` | Sends password links and messages to clients through Brevo |
 | `GITHUB_TOKEN` | Fine-grained token, limited to Actions on this repository, that starts a rebuild after each save |
+| `PAYMENTS_MODE` | `off` (or not set), `test` or `live`: online consultation payment on `/book-pay/` |
+| `STRIPE_SECRET_KEY` | Stripe secret or restricted key; must match the mode (`sk_test_`/`rk_test_` or `sk_live_`/`rk_live_`) |
+| `STRIPE_PUBLISHABLE_KEY` | Stripe publishable key, given to the payment page at runtime |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the Stripe webhook endpoint `/api/stripe/webhook` |
+| `NOTIFY_TEST_TO` | Optional. Where test-mode booking emails go; without it they go nowhere |
+
+### Online consultation payment
+
+`/book-pay/` is the booking flow with a Stripe payment step (`src/components/booking/PayBookingFlow.tsx`, `worker/payments.ts`). It is unlinked, kept out of the sitemap and `llms.txt`, and marked noindex. `/book/` is unchanged. In test mode only signed-in staff can use it, bookings are marked TEST, their times are held on a separate test calendar, and owners can delete them all from Consultations. Fees and refund terms are set in the back office under Website details. The step-by-step plan is `planning/Stripe_Consultation_Payment_Runbook.md` in the project folder.
 
 ## Deployment
 

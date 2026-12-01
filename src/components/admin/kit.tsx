@@ -353,6 +353,8 @@ export const STATUS_STYLE: Record<string, string> = {
   retained: "bg-success text-white",
   published: "bg-success text-white",
   draft: "bg-mist text-stone",
+  "awaiting-payment": "bg-brass-pale text-brass-ink",
+  "paid-conflict": "bg-danger text-white",
 };
 
 /** A status badge; `label` replaces the status text, keeping the status colour. */

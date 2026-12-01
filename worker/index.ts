@@ -6,11 +6,17 @@ import { authRoutes } from "./auth";
 import { receiveEmail } from "./inbox";
 import { clearBlocks } from "./mail";
 import { HttpError, json } from "./lib";
+import { payRoutes, sweepHolds, WEBHOOK_PATH } from "./payments";
 import { publicRoutes } from "./public";
 
-/** Requests that change data must come from a page on the same site. */
-function sameOrigin(req: Request) {
+/**
+ * Requests that change data must come from a page on the same site. Stripe's
+ * webhook is the one exception: it has no Origin header and is checked by its
+ * signature instead (worker/payments.ts).
+ */
+function sameOrigin(req: Request, path: string) {
   if (req.method === "GET" || req.method === "HEAD") return true;
+  if (path === WEBHOOK_PATH && req.method === "POST") return true;
   const origin = req.headers.get("Origin");
   return !!origin && origin === new URL(req.url).origin;
 }
@@ -20,9 +26,10 @@ export default {
     const path = new URL(req.url).pathname;
     if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
-      if (!sameOrigin(req)) throw new HttpError(403, "This request must come from the website.");
+      if (!sameOrigin(req, path)) throw new HttpError(403, "This request must come from the website.");
       return (
         (await authRoutes(env, req, path)) ??
+        (await payRoutes(env, req, path, ctx)) ??
         (await publicRoutes(env, req, path, ctx)) ??
         (await adminRoutes(env, req, path, ctx)) ??
         json({ error: "Not found." }, 404)
@@ -39,13 +46,21 @@ export default {
     await receiveEmail(message, env);
   },
 
-  // Every 15 minutes: lift delivery blocks Brevo has placed (see clearBlocks).
-  async scheduled(_event, env) {
+  // Every 15 minutes: lift delivery blocks Brevo has placed (see clearBlocks),
+  // and release consultation times held for payments that never came.
+  async scheduled(_event, env, ctx) {
     try {
       const lifted = await clearBlocks(env);
       console.log(`delivery blocks: ${lifted.length ? `unblocked ${lifted.join(", ")}` : "none to lift"}`);
     } catch (err) {
       console.error(`delivery blocks: check failed, ${(err as Error).message}`);
+    }
+    // Separate, so a failure here never stops the delivery-block check above.
+    try {
+      const { checked, released } = await sweepHolds(env, ctx);
+      if (checked) console.log(`payment holds: ${released} of ${checked} settled`);
+    } catch (err) {
+      console.error(`payment holds: check failed, ${(err as Error).message}`);
     }
   },
 } satisfies ExportedHandler<Env>;

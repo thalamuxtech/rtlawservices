@@ -17,7 +17,7 @@ import { BOOKINGS, EVALUATIONS, MESSAGES, Requests } from "./sections/Requests";
 import { ContentManager } from "./sections/Content";
 import { Emails } from "./sections/Emails";
 import { Inbox } from "./sections/Inbox";
-import { Publishing, SiteSettings, Staff } from "./sections/Settings";
+import { PaymentSettings, Publishing, SiteSettings, Staff } from "./sections/Settings";
 import { PagesEditor } from "./sections/Pages";
 import { Documents } from "./sections/Documents";
 import { INBOX_MAILBOX } from "@/lib/email-template";
@@ -387,6 +387,8 @@ function Shell({ user, staff, onProfileChange }: { user: User; staff: StaffDoc; 
   const emails = useCollection("emails");
   const inbox = useCollection("inbox");
   const infoInbox = inbox.rows ? inbox.rows.filter((r) => r.mailbox === INBOX_MAILBOX) : null;
+  // Figures and badges count real consultations only: not test-mode bookings, and not unpaid holds.
+  const realBookings = bookings.rows ? bookings.rows.filter((r) => !r.test && r.status !== "awaiting-payment" && r.status !== "payment-expired") : null;
   const cases = useCollection("cases", "year");
   const reviews = useCollection("reviews", "date");
   const posts = useCollection("posts", "published");
@@ -402,7 +404,7 @@ function Shell({ user, staff, onProfileChange }: { user: User; staff: StaffDoc; 
 
   const badge: Partial<Record<SectionId, number>> = {
     evaluations: evaluations.rows?.filter((r) => r.status === "new").length,
-    bookings: bookings.rows?.filter((r) => r.status === "new").length,
+    bookings: realBookings?.filter((r) => r.status === "new").length,
     messages: messages.rows?.filter((r) => r.status === "new").length,
     inbox: infoInbox?.filter((r) => r.status === "new").length,
   };
@@ -550,7 +552,7 @@ function Shell({ user, staff, onProfileChange }: { user: User; staff: StaffDoc; 
               {section === "overview" && (
                 <Overview
                   evaluations={evaluations.rows}
-                  bookings={bookings.rows}
+                  bookings={realBookings}
                   messages={messages.rows}
                   content={{ cases: cases.rows, reviews: reviews.rows, posts: posts.rows, attorneys: attorneys.rows }}
                   name={staff.name || user.email || ""}
@@ -568,7 +570,12 @@ function Shell({ user, staff, onProfileChange }: { user: User; staff: StaffDoc; 
               {section === "posts" && <ContentManager kind="posts" rows={posts.rows} />}
               {section === "attorneys" && <ContentManager kind="attorneys" rows={attorneys.rows} />}
               {section === "pages" && <PagesEditor />}
-              {section === "settings" && <SiteSettings />}
+              {section === "settings" && (
+                <div className="grid gap-12">
+                  <SiteSettings />
+                  <PaymentSettings />
+                </div>
+              )}
               {section === "publishing" && <Publishing />}
               {section === "staff" && <Staff rows={staffRows.rows} uid={user.uid} role={staff.role} />}
             </motion.div>

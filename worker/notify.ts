@@ -17,7 +17,12 @@ const line = (label: string, value: unknown) => {
 
 const words = (key: string) => key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
 
-async function notify(env: Env, opts: { subject: string; label: string; heading: string; body: string; details: string[]; replyTo: string; replyName: string; link: string }) {
+/** Where to send, and a subject prefix such as "[TEST] ". Defaults: info@, no prefix. */
+export type NotifyTarget = { to?: string; prefix?: string };
+
+const money = (c: unknown) => `$${(Number(c) / 100).toFixed(2)}`;
+
+async function notify(env: Env, opts: { to?: string; subject: string; label: string; heading: string; body: string; details: string[]; replyTo: string; replyName: string; link: string }) {
   const { html, text } = renderEmail(
     {
       ...BLANK_EMAIL,
@@ -41,11 +46,18 @@ async function notify(env: Env, opts: { subject: string; label: string; heading:
     {},
     { ...DEFAULT_BRAND, website: env.SITE_URL },
   );
-  const result = await sendMail(env, { from: NOTIFY_TO, to: NOTIFY_TO, replyTo: opts.replyTo, subject: opts.subject, html, text });
+  const result = await sendMail(env, { from: NOTIFY_TO, to: opts.to || NOTIFY_TO, replyTo: opts.replyTo, subject: opts.subject, html, text });
   console.log(`notify: ${opts.subject} -> ${result.ok ? "sent" : `failed, ${result.error}`}`);
 }
 
-export async function notifyBooking(env: Env, b: Doc, start: Date) {
+/** The payment line for a booking made on the payment page; empty for /book/ requests. */
+function paymentLine(b: Doc) {
+  const p = b.payment as { status?: string; amount?: number } | undefined;
+  if (!p) return "";
+  return line("Payment", p.status === "free" ? "No fee for this matter" : p.status === "paid" ? `Paid ${money(p.amount)} online${b.test ? " (Stripe test mode, no real money)" : ""}` : p.status);
+}
+
+export async function notifyBooking(env: Env, b: Doc, start: Date, target: NotifyTarget = {}) {
   const et = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(start);
   let local = "";
   try {
@@ -53,7 +65,8 @@ export async function notifyBooking(env: Env, b: Doc, start: Date) {
       local = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: String(b.visitorTz), timeZoneName: "short" }).format(start);
   } catch {}
   await notify(env, {
-    subject: `New consultation request: ${b.name}, ${b.matterLabel}`,
+    to: target.to,
+    subject: `${target.prefix ?? ""}New consultation request: ${b.name}, ${b.matterLabel}`,
     label: "New consultation request",
     heading: `${b.name} asked for a consultation`,
     body: `A consultation was requested on the website. Confirm it with the client after the conflict check. Reply to this email to write to ${b.name} directly.`,
@@ -62,6 +75,7 @@ export async function notifyBooking(env: Env, b: Doc, start: Date) {
       line("When", `${et} Eastern Time${local ? ` (${local} for the client)` : ""}`),
       line("Format", b.mode === "phone" ? "Phone call" : "Video call"),
       line("Length", `${b.durationMin} minutes`),
+      paymentLine(b),
       line("Name", b.name),
       line("Email", b.email),
       line("Phone", b.phone),
@@ -71,6 +85,23 @@ export async function notifyBooking(env: Env, b: Doc, start: Date) {
       line("Notes", b.notes),
       line("Heard about us", b.source),
     ],
+    replyTo: String(b.email),
+    replyName: String(b.name),
+    link: `${env.SITE_URL}/admin/#bookings`,
+  });
+}
+
+/** A client paid for a time that was released and booked by someone else before the payment arrived. */
+export async function notifyPaidConflict(env: Env, b: Doc, start: Date, refunded: boolean, target: NotifyTarget = {}) {
+  const et = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(start);
+  const amount = money((b.payment as { amount?: number } | undefined)?.amount);
+  await notify(env, {
+    to: target.to,
+    subject: `${target.prefix ?? ""}Action needed: ${b.name} paid for a time that is no longer free`,
+    label: "Paid booking needs a new time",
+    heading: `${b.name} needs a new consultation time`,
+    body: `${b.name} paid after their hold on ${et} Eastern Time had ended, and someone else had booked that time. ${refunded ? `The payment of ${amount} was refunded automatically.` : `The automatic refund of ${amount} failed: refund it in the Stripe Dashboard.`} Reply to this email to offer ${b.name} another time.`,
+    details: [line("Matter", b.matterLabel), line("Requested time", `${et} Eastern Time`), line("Name", b.name), line("Email", b.email), line("Phone", b.phone)],
     replyTo: String(b.email),
     replyName: String(b.name),
     link: `${env.SITE_URL}/admin/#bookings`,

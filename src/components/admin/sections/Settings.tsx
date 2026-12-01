@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Clock, ExternalLink, GitBranch, Globe2, Link2, Loader2, RefreshCw, Rocket, Trash2, UserPlus } from "lucide-react";
 import { adminDelete, adminPost, api, useDoc, type DocumentData, type Timestamp } from "@/lib/api";
 import { AreaIn, Btn, Chip, Empty, LinesIn, Loading, type Row, RowsIn, saveContent, SectionHeader, SelectIn, TextIn, Toggle, useDialog, useToast } from "../kit";
+import { MATTERS } from "@/lib/booking";
 
 /* ---------- Site settings ---------- */
 
@@ -98,6 +99,97 @@ export function SiteSettings() {
             { key: "label", label: "Description" },
           ]}
         />
+      </Group>
+    </div>
+  );
+}
+
+/* ---------- Consultation fees (online payment page) ---------- */
+
+/** Fees and refund terms for /book-pay/. Read by the server, which sets the amount charged. */
+export function PaymentSettings() {
+  const toast = useToast();
+  const stored = useDoc("settings", "payments");
+  const [edits, setS] = useState<DocumentData | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const s = dirty && edits ? edits : stored === undefined ? null : (stored ?? {});
+  if (!s) return <Loading />;
+  const set = (p: DocumentData) => {
+    setS((cur) => ({ ...(cur ?? s), ...p }));
+    setDirty(true);
+  };
+  const free: string[] = Array.isArray(s.freeMatters) ? s.freeMatters : [];
+
+  const save = async () => {
+    const fee30 = Number(s.fee30);
+    const fee60 = Number(s.fee60);
+    if ((s.fee30 !== undefined && s.fee30 !== "" && !(fee30 >= 1)) || (s.fee60 !== undefined && s.fee60 !== "" && !(fee60 >= 1))) {
+      toast("error", "Fees must be at least $1, or left empty.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await saveContent(
+        "settings",
+        "payments",
+        {
+          fee30: s.fee30 === "" || s.fee30 == null ? null : fee30,
+          fee60: s.fee60 === "" || s.fee60 == null ? null : fee60,
+          freeMatters: free,
+          policyTitle: String(s.policyTitle ?? "").slice(0, 120),
+          policyText: String(s.policyText ?? "").slice(0, 4000),
+        },
+        false,
+      );
+      setDirty(false);
+      setS(null);
+      toast("ok", "Consultation fees saved. They apply to the next booking.");
+    } catch {
+      toast("error", "Could not save the fees.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid max-w-3xl gap-8">
+      <SectionHeader
+        title="Consultation fees"
+        lede="Used only by the online payment booking page. The website's current booking page is not affected. Live payments stay off until the refund policy below is filled in."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {dirty && <span className="rounded-full bg-brass-pale px-3 py-1.5 text-sm font-bold text-brass-ink">Unsaved changes</span>}
+            <Btn variant="gold" busy={busy} onClick={save}>
+              Save fees
+            </Btn>
+          </div>
+        }
+      />
+      <Group title="Fees in U.S. dollars">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextIn label="30-minute consultation" type="number" value={s.fee30 ?? ""} onChange={(v) => set({ fee30: v })} hint="Most matters. Leave empty for the standard $250." />
+          <TextIn label="60-minute consultation" type="number" value={s.fee60 ?? ""} onChange={(v) => set({ fee60: v })} hint="Business and employment-based matters. Leave empty for the standard $310." />
+        </div>
+        <div>
+          <p className="text-sm font-bold text-ink">Matters with no fee</p>
+          <p className="mt-1 text-sm text-stone">Clients booking these skip the payment step.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {MATTERS.map((m) => (
+              <Toggle
+                key={m.id}
+                label={m.label}
+                checked={free.includes(m.id)}
+                onChange={(on) => set({ freeMatters: on ? [...free, m.id] : free.filter((x) => x !== m.id) })}
+              />
+            ))}
+          </div>
+        </div>
+      </Group>
+      <Group title="Fee, cancellation and refund terms">
+        <p className="text-sm text-stone">Shown on the payment step; clients must confirm they have read it. Publish only terms an attorney has approved.</p>
+        <TextIn label="Title" value={s.policyTitle ?? ""} placeholder="Fees, cancellations and refunds" onChange={(v) => set({ policyTitle: v })} />
+        <AreaIn label="Terms" value={s.policyText ?? ""} onChange={(v) => set({ policyText: v })} rows={6} />
       </Group>
     </div>
   );

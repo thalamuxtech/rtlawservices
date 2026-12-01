@@ -5,6 +5,7 @@ import { createResetLink, emailResetLink, requireStaff, type Staff } from "./aut
 import { BLANK_EMAIL, DEFAULT_BRAND, DEFAULT_REPLY_TO, renderEmail, SENDERS, type EmailBrand, type EmailContent } from "../src/lib/email-template";
 import { body, deleteDoc, EMAIL_RE, getDoc, HttpError, json, limited, listDocs, mergeDoc, newId, putDoc, sha256Hex, str, ts, type Doc } from "./lib";
 import { blockedContacts, clearBlocks, mailEvents, sendMail, unblockContact } from "./mail";
+import { purgeTestBookings } from "./payments";
 
 const REQUESTS = new Set(["evaluations", "bookings", "messages"]);
 const CONTENT = new Set(["attorneys", "cases", "reviews", "posts"]);
@@ -407,6 +408,12 @@ export async function adminRoutes(env: Env, req: Request, path: string, ctx: Exe
       const error = await requestBuild(env, staff.uid);
       return json({ ok: !error, error });
     }
+  }
+
+  // Bookings made while online payment was in Stripe test mode.
+  if (path === "/api/admin/test-bookings/purge" && method === "POST") {
+    if (staff.role !== "owner") throw new HttpError(403, "Only owners can delete requests.");
+    return json({ ok: true, deleted: await purgeTestBookings(env) });
   }
 
   if (parts[0] === "staff") {
