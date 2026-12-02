@@ -5,5 +5,9 @@
   "main": "index.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
-  "routes": [{ "pattern": "www.rtlawservices.com", "custom_domain": true }]
+  // Cloudflare creates the DNS record and certificate for each custom domain.
+  "routes": [
+    { "pattern": "www.rtlawservices.com", "custom_domain": true },
+    { "pattern": "www.group.rtlawservices.com", "custom_domain": true }
+  ]
 }
