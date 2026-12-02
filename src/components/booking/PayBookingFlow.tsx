@@ -62,19 +62,23 @@ function loadStripe(): Promise<StripeCtor> {
 }
 
 /** Stripe's own card form, inside our page. Card details go straight from the browser to Stripe. */
-function StripeCheckout({ publishableKey, clientSecret, onError }: { publishableKey: string; clientSecret: string; onError: () => void }) {
+function StripeCheckout({ publishableKey, clientSecret, onError }: { publishableKey: string; clientSecret: string; onError: (detail: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let cancelled = false;
     let checkout: EmbeddedCheckout | null = null;
     loadStripe()
-      .then((Stripe) => Stripe(publishableKey).initEmbeddedCheckout({ fetchClientSecret: () => Promise.resolve(clientSecret) }))
+      .then((Stripe) => Stripe(publishableKey.trim()).initEmbeddedCheckout({ fetchClientSecret: () => Promise.resolve(clientSecret) }))
       .then((c) => {
         if (cancelled) return c.destroy();
         checkout = c;
         if (ref.current) c.mount(ref.current);
       })
-      .catch(() => !cancelled && onError());
+      .catch((e: unknown) => {
+        // Kept in the console, and shown in test mode, so a setup problem can be diagnosed.
+        console.error("Stripe checkout failed to load", e);
+        if (!cancelled) onError(e instanceof Error ? e.message : String(e));
+      });
     return () => {
       cancelled = true;
       checkout?.destroy();
@@ -263,6 +267,8 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
   const [step, setStep] = useState(initialMatter && matters.some((m) => m.id === initialMatter) ? 1 : 0);
   const [matter, setMatter] = useState<string>(initialMatter && matters.some((m) => m.id === initialMatter) ? initialMatter : "");
   const [mode, setMode] = useState<Mode | "">("");
+  // The client chooses the length; the fee follows it, whatever the matter.
+  const [length, setLength] = useState<30 | 60 | null>(null);
   const [day, setDay] = useState("");
   const [slot, setSlot] = useState<Date | null>(null);
   const [details, setDetails] = useState<Details>(EMPTY);
@@ -281,12 +287,20 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
 
   const attorney = attorneyFor(matter || "general", preferredAttorney, ATTORNEYS);
   const attorneyName = ATTORNEYS.find((a) => a.slug === attorney)?.name;
-  const duration = durationFor(matter);
+  const suggested = durationFor(matter);
+  const duration = length ?? suggested;
   const matterInfo = matters.find((m) => m.id === matter);
   // Shown for information; the server sets the amount actually charged.
   const free = !!matter && config.freeMatters.includes(matter);
-  const fee = free ? 0 : (config.fees[String(duration)] ?? 0);
+  const feeFor = (minutes: number) => (free ? 0 : (config.fees[String(minutes)] ?? 0));
+  const fee = feeFor(duration);
   const feeLabel = free ? "No fee" : money(fee);
+  const chooseLength = (m: 30 | 60) => {
+    if (m === length) return;
+    setLength(m);
+    // A longer meeting may not fit the time already picked.
+    setSlot(null);
+  };
 
   useEffect(() => {
     const y = new Date().getFullYear();
@@ -335,7 +349,7 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
     return Object.keys(e).length === 0;
   };
 
-  const canNext = [!!matter, !!mode, !!slot, true, true, false][step];
+  const canNext = [!!matter, !!mode && !!length, !!slot, true, true, false][step];
 
   const next = () => {
     if (step === 3 && !validate()) return;
@@ -558,9 +572,28 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
                       );
                     })}
                   </div>
-                  <p className="mt-6 text-sm text-stone">
-                    {matterInfo?.label}: {duration}-minute consultation.
-                  </p>
+                  <p className="mt-10 font-serif-display text-2xl text-ink sm:text-3xl">How long do you need?</p>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Consultation length">
+                    {([30, 60] as const).map((m) => (
+                      <label
+                        key={m}
+                        className={cn(
+                          "flex flex-col gap-2 rounded-2xl border bg-white p-6 transition-colors duration-300 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink",
+                          length === m ? "border-ink shadow-[inset_0_0_0_1px_var(--color-ink)]" : "border-line hover:border-ink/40",
+                        )}
+                      >
+                        <input type="radio" name="length" value={m} checked={length === m} onChange={() => chooseLength(m)} className="sr-only" />
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="font-bold text-ink">{m === 30 ? "30 minutes" : "1 hour"}</span>
+                          <span className="font-serif-display text-2xl text-ink">{free ? "No fee" : money(feeFor(m))}</span>
+                        </span>
+                        <span className="text-sm text-stone">
+                          {m === 30 ? "A focused first conversation about one question or option." : "Time to review several options, documents or a business or employment case."}
+                        </span>
+                        {m === suggested && <span className="text-xs font-bold text-brass-ink">Usually enough for {matterInfo?.label ?? "this matter"}</span>}
+                      </label>
+                    ))}
+                  </div>
                 </fieldset>
               )}
 
@@ -724,7 +757,11 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
                       <StripeCheckout
                         publishableKey={config.publishableKey}
                         clientSecret={hold.clientSecret}
-                        onError={() => setPayError("The payment form could not load. Check your connection, then go back and try again, or call us.")}
+                        onError={(detail) =>
+                          setPayError(
+                            `The payment form could not load. Check your connection, then go back and try again, or call us.${config.mode === "test" && detail ? ` (Stripe said: ${detail})` : ""}`,
+                          )
+                        }
                       />
                     )}
                   </div>

@@ -82,12 +82,8 @@ async function loadFees(env: Env, mode: Mode): Promise<Fees | null> {
 
 const cents = (dollars: number) => Math.round(dollars * 100);
 
-/** Consultation length by matter, as in src/lib/booking.ts: professional matters take an hour. */
-function durationFor(matter: string): number | null {
-  if (matter === "general") return 30;
-  const e = EXPERTISE.find((x) => x.slug === matter);
-  return e ? (e.track === "professionals" ? 60 : 30) : null;
-}
+/** A matter the booking page offers: a practice area, or a general assessment. */
+const knownMatter = (matter: string) => matter === "general" || EXPERTISE.some((x) => x.slug === matter);
 
 /** Test mode is for staff only, so strangers who find the page cannot fill the back office. */
 async function access(env: Env, req: Request): Promise<{ mode: Mode; fees: Fees | null; reason?: string }> {
@@ -181,11 +177,13 @@ async function createPaidBooking(env: Env, req: Request, ctx: ExecutionContext) 
 
   const b = await body(req);
   const start = inBookingWindow(b.start);
-  const expected = typeof b.matter === "string" ? durationFor(b.matter) : null;
+  // The client chooses 30 or 60 minutes; the fee follows the length, not the matter.
+  const expected = b.durationMin === 30 || b.durationMin === 60 ? b.durationMin : null;
   const ok =
     start &&
     expected &&
-    b.durationMin === expected &&
+    typeof b.matter === "string" &&
+    knownMatter(b.matter) &&
     str(b.matter, 1, 64) &&
     str(b.matterLabel, 1, 120) &&
     (b.mode === "video" || b.mode === "phone") &&
