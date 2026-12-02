@@ -64,6 +64,7 @@ function loadStripe(): Promise<StripeCtor> {
 /** Stripe's own card form, inside our page. Card details go straight from the browser to Stripe. */
 function StripeCheckout({ publishableKey, clientSecret, onError }: { publishableKey: string; clientSecret: string; onError: (detail: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     let cancelled = false;
     let checkout: EmbeddedCheckout | null = null;
@@ -72,7 +73,10 @@ function StripeCheckout({ publishableKey, clientSecret, onError }: { publishable
       .then((c) => {
         if (cancelled) return c.destroy();
         checkout = c;
-        if (ref.current) c.mount(ref.current);
+        if (ref.current) {
+          c.mount(ref.current);
+          setReady(true);
+        }
       })
       .catch((e: unknown) => {
         // Kept in the console, and shown in test mode, so a setup problem can be diagnosed.
@@ -85,10 +89,14 @@ function StripeCheckout({ publishableKey, clientSecret, onError }: { publishable
     };
   }, [publishableKey, clientSecret, onError]);
   return (
-    <div ref={ref} className="min-h-[420px] rounded-2xl border border-line bg-white p-2">
-      <p className="flex items-center gap-2 p-4 text-stone">
-        <Loader2 aria-hidden className="size-4 animate-spin" /> Loading the secure payment form
-      </p>
+    <div className="min-h-[420px] rounded-2xl border border-line bg-white p-2">
+      {!ready && (
+        <p className="flex items-center gap-2 p-4 text-stone">
+          <Loader2 aria-hidden className="size-4 animate-spin" /> Loading the secure payment form
+        </p>
+      )}
+      {/* Stripe requires an empty element to mount into; React never renders children here. */}
+      <div ref={ref} />
     </div>
   );
 }
