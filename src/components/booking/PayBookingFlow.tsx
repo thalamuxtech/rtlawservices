@@ -14,11 +14,11 @@ import { Button } from "@/components/ui/primitives";
 import { TRACK_LABELS } from "@/content/expertise";
 import { NO_RELATIONSHIP } from "@/content/site";
 import { useContent } from "@/content/LiveContent";
-import { attorneyFor, blocksFor, bookableDays, durationFor, fetchUsHolidays, FIRM_TZ, fmtDayLong, fmtTime, icsFile, MATTERS, MODES, slotsFor, type Mode, tzLabel, visitorTz } from "@/lib/booking";
+import { attorneyFor, blocksFor, bookableDays, fetchUsHolidays, FIRM_TZ, fmtDayLong, fmtTime, icsFile, MATTERS, MODES, slotsFor, type Mode, tzLabel, visitorTz } from "@/lib/booking";
 import { cn, focusStep } from "@/lib/utils";
 
 const noopSubscribe = () => () => {};
-const STEPS = ["Matter", "Format", "Time", "Details", "Review", "Pay"] as const;
+const STEPS = ["Topic", "Format", "Time", "Details", "Review", "Pay"] as const;
 const MODE_ICONS = { video: Video, phone: Phone, office: Building2 };
 
 type PayConfig =
@@ -295,8 +295,8 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
 
   const attorney = attorneyFor(matter || "general", preferredAttorney, ATTORNEYS);
   const attorneyName = ATTORNEYS.find((a) => a.slug === attorney)?.name;
-  const suggested = durationFor(matter);
-  const duration = length ?? suggested;
+  // Until the client picks a length, times are laid out for 30 minutes; no fee is shown.
+  const duration = length ?? 30;
   const matterInfo = matters.find((m) => m.id === matter);
   // Shown for information; the server sets the amount actually charged.
   const free = !!matter && config.freeMatters.includes(matter);
@@ -598,7 +598,6 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
                         <span className="text-sm text-stone">
                           {m === 30 ? "A focused first conversation about one question or option." : "Time to review several options, documents or a business or employment case."}
                         </span>
-                        {m === suggested && <span className="text-xs font-bold text-brass-ink">Usually enough for {matterInfo?.label ?? "this matter"}</span>}
                       </label>
                     ))}
                   </div>
@@ -722,7 +721,7 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
                   <h2 className="font-serif-display text-3xl text-ink sm:text-4xl">Review and confirm</h2>
                   <dl className="mt-8 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
                     {[
-                      ["Matter", matterInfo?.label],
+                      ["Topic", matterInfo?.label],
                       ["Format", `${MODES.find((m) => m.id === mode)?.label}, ${duration} minutes`],
                       ["When", `${fmtDayLong(day)} at ${fmtTime(slot, tz)} (${tzLabel(tz, slot)})`],
                       ...(tz !== FIRM_TZ ? [["Firm time", `${fmtTime(slot, FIRM_TZ)} Eastern Time`]] : []),
@@ -805,10 +804,10 @@ function PayFlow({ config }: { config: Extract<PayConfig, { available: true }> }
       <aside className="h-fit rounded-3xl bg-ink p-7 text-paper lg:sticky lg:top-32">
         <p className="eyebrow text-brass-light">Your consultation</p>
         <dl className="mt-6 grid gap-4 text-sm">
-          <div><dt className="text-stone-dark">Matter</dt><dd className="mt-1 font-bold">{matterInfo?.label ?? "Not selected"}</dd></div>
-          <div><dt className="text-stone-dark">Format</dt><dd className="mt-1 font-bold">{mode ? `${MODES.find((m) => m.id === mode)?.label}, ${duration} min` : "Not selected"}</dd></div>
+          <div><dt className="text-stone-dark">Topic</dt><dd className="mt-1 font-bold">{matterInfo?.label ?? "Not selected"}</dd></div>
+          <div><dt className="text-stone-dark">Format</dt><dd className="mt-1 font-bold">{mode ? `${MODES.find((m) => m.id === mode)?.label}${length ? `, ${length} min` : ""}` : "Not selected"}</dd></div>
           <div><dt className="text-stone-dark">Time</dt><dd className="mt-1 font-bold">{slot ? `${fmtDayLong(day)}, ${fmtTime(slot, tz)}` : "Not selected"}</dd></div>
-          <div><dt className="text-stone-dark">Fee</dt><dd className="mt-1 font-bold">{matter ? feeLabel : "Depends on the matter"}</dd></div>
+          <div><dt className="text-stone-dark">Fee</dt><dd className="mt-1 font-bold">{length ? feeLabel : "Set by the length you choose"}</dd></div>
         </dl>
         <div className="mt-8 flex gap-3 border-t border-line-dark pt-6 text-sm text-stone-dark">
           <ShieldCheck aria-hidden className="size-5 shrink-0 text-brass" />
