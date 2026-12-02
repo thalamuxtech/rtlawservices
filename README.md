@@ -52,7 +52,6 @@ The fee table in `src/content/general.ts` comes from the USCIS fee schedule, For
 - Public forms are limited to 10 submissions an hour from one connection, and sign-in to 10 attempts every 15 minutes.
 - Requests that change data must come from a page on the same site.
 - Staff sessions use an HttpOnly cookie. Passwords are stored as PBKDF2 (Password-Based Key Derivation Function 2) hashes with a random salt.
-- Staff moved from Firebase keep their password: the first sign-in checks it once with Firebase and then stores it in D1. Remove `FIREBASE_API_KEY` from `wrangler.jsonc` once every staff member has signed in.
 
 ### Staff accounts
 

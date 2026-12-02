@@ -40,23 +40,6 @@ async function verify(user: User, password: string) {
   return same(new Uint8Array(await derive(password, unb64(user.pw_salt), user.pw_iter)), unb64(user.pw_hash));
 }
 
-/** Checks a password moved from Firebase once, by asking Firebase to sign the account in. */
-async function verifyWithFirebase(env: Env, user: User, password: string) {
-  if (!env.FIREBASE_API_KEY) return false;
-  try {
-    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.FIREBASE_API_KEY}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: user.email, password, returnSecureToken: false }),
-    });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { localId?: string };
-    return data.localId === user.uid;
-  } catch {
-    return false;
-  }
-}
-
 export async function setPassword(env: Env, uid: string, password: string) {
   const h = await hashPassword(password);
   await env.DB.prepare("UPDATE users SET pw_hash = ?, pw_salt = ?, pw_iter = ? WHERE uid = ?").bind(h.pw_hash, h.pw_salt, h.pw_iter, uid).run();
@@ -162,12 +145,8 @@ export async function authRoutes(env: Env, req: Request, path: string): Promise<
     if (await limited(env.DB, `login:${email.toLowerCase()}:${clientIp(req)}`, 10, 900))
       throw new HttpError(429, "Too many attempts. Wait 15 minutes and try again.");
     const user = await env.DB.prepare("SELECT uid, email, pw_hash, pw_salt, pw_iter FROM users WHERE email = ?").bind(email.trim()).first<User>();
-    let ok = false;
-    if (user?.pw_hash) ok = await verify(user, password);
-    else if (user && (await verifyWithFirebase(env, user, password))) {
-      await setPassword(env, user.uid, password);
-      ok = true;
-    }
+    // An account without a password (never set one up) signs in after using a set-password link.
+    const ok = !!user?.pw_hash && (await verify(user, password));
     if (!user || !ok) throw new HttpError(401, "Sign-in failed. Check your email and password.");
     return json({ ok: true }, 200, { "Set-Cookie": await startSession(env, user.uid) });
   }

@@ -9,7 +9,6 @@ interface __BaseEnv_Env {
 	GITHUB_REPO: "thalamuxtech/rtlawservices";
 	MAIL_FROM: "info@rtlawservices.com";
 	MAIL_FROM_NAME: "RT Law Services";
-	FIREBASE_API_KEY: "AIzaSyDUwp_5XYzduoAyY9HEbiXT8ktKPPsSS4c";
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -22,7 +21,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "SITE_URL" | "GITHUB_REPO" | "MAIL_FROM" | "MAIL_FROM_NAME" | "FIREBASE_API_KEY">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "SITE_URL" | "GITHUB_REPO" | "MAIL_FROM" | "MAIL_FROM_NAME">> {}
 }
 declare module "*.txt" {
 	const value: string;

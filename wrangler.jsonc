@@ -32,11 +32,7 @@
     "SITE_URL": "https://rtlawservices.com",
     "GITHUB_REPO": "thalamuxtech/rtlawservices",
     "MAIL_FROM": "info@rtlawservices.com",
-    "MAIL_FROM_NAME": "RT Law Services",
-    // Staff signing in for the first time are checked once against their old
-    // Firebase password, then moved to a password stored here. Remove after
-    // every staff member has signed in once.
-    "FIREBASE_API_KEY": "AIzaSyDUwp_5XYzduoAyY9HEbiXT8ktKPPsSS4c"
+    "MAIL_FROM_NAME": "RT Law Services"
   },
   // Lifts email delivery blocks (worker/index.ts, scheduled).
   "triggers": { "crons": ["*/15 * * * *"] },
